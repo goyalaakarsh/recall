@@ -5,11 +5,13 @@ import {
   Check,
   Copy,
   Database,
+  Edit3,
   FileDown,
   GitBranch,
   History,
   Layers,
   Link2,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -101,6 +103,20 @@ export default function App() {
   const [edgeTarget, setEdgeTarget] = useState("");
   const [edgeRel, setEdgeRel] = useState("RELATED_TO");
   const [exportMd, setExportMd] = useState<string | null>(null);
+
+  // Inline Graph Node editing
+  const [editingNode, setEditingNode] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [editScope, setEditScope] = useState("");
+  const [editTags, setEditTags] = useState("");
+
+  // Live MCP Playground (MCP Peek style)
+  const [pgTool, setPgTool] = useState("context_search");
+  const [pgArg, setPgArg] = useState("glow");
+  const [pgOutput, setPgOutput] = useState("");
+  const [pgTokens, setPgTokens] = useState(0);
+  const [pgRunning, setPgRunning] = useState(false);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -617,6 +633,30 @@ export default function App() {
                   >
                     <BookmarkPlus size={14} /> Promote to Memory Graph
                   </button>
+                  <button
+                    onClick={() => {
+                      const md = [
+                        `# Session Handoff: ${selectedSession.title}`,
+                        `- **Agent:** ${selectedSession.agent} | **Model:** ${selectedSession.model}`,
+                        `- **Project:** ${selectedSession.project}`,
+                        `- **Directory:** \`${selectedSession.directory || selectedSession.project}\``,
+                        `- **Tokens:** ${selectedSession.input_tokens} in / ${selectedSession.output_tokens} out (cache ${selectedSession.cache_read_tokens})`,
+                        selectedSession.cost_usd > 0
+                          ? `- **Cost:** $${selectedSession.cost_usd.toFixed(4)}`
+                          : "",
+                        "",
+                        "## Key Transcript Excerpts",
+                        ...sessionPreview.map((l) => `- ${l}`),
+                      ]
+                        .filter(Boolean)
+                        .join("\n");
+                      navigator.clipboard.writeText(md);
+                      notify("Copied Cross-Agent Handoff Markdown!");
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                  >
+                    <Copy size={13} /> Copy Handoff Pack
+                  </button>
 
                   <div className="border-t border-zinc-800 pt-3">
                     <h3 className="mb-2 text-xs font-semibold text-zinc-300">
@@ -776,6 +816,23 @@ export default function App() {
                   </p>
 
                   <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        if (editingNode) {
+                          setEditingNode(false);
+                        } else {
+                          setEditTitle(selectedNode.title);
+                          setEditContent(selectedNode.content);
+                          setEditScope(selectedNode.scope);
+                          setEditTags(selectedNode.tags.join(", "));
+                          setEditingNode(true);
+                        }
+                      }}
+                      className="flex items-center justify-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700"
+                      title="Edit node (saves rollback snapshot)"
+                    >
+                      <Edit3 size={13} /> Edit
+                    </button>
                     {selectedNode.status === "proposed" && (
                       <button
                         onClick={() => handleApprove(selectedNode)}
@@ -796,6 +853,7 @@ export default function App() {
                       onClick={async () => {
                         await api.deleteNode(selectedNode.id);
                         setSelectedId(null);
+                        setEditingNode(false);
                         notify("Deleted node");
                         await refresh();
                       }}
@@ -804,6 +862,56 @@ export default function App() {
                       <Trash2 size={13} />
                     </button>
                   </div>
+
+                  {editingNode && (
+                    <div className="flex flex-col gap-2 rounded-lg border border-indigo-500/40 bg-zinc-950 p-2.5 text-xs">
+                      <input
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Title"
+                        className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
+                      />
+                      <input
+                        value={editScope}
+                        onChange={(e) => setEditScope(e.target.value)}
+                        placeholder="Scope"
+                        className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
+                      />
+                      <textarea
+                        rows={4}
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
+                      />
+                      <input
+                        value={editTags}
+                        onChange={(e) => setEditTags(e.target.value)}
+                        placeholder="tags, comma, separated"
+                        className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
+                      />
+                      <button
+                        onClick={async () => {
+                          await api.updateNode({
+                            id: selectedNode.id,
+                            title: editTitle,
+                            content: editContent,
+                            scope: editScope || "global",
+                            tags: editTags
+                              .split(",")
+                              .map((t) => t.trim())
+                              .filter(Boolean),
+                            reason: "inline edit",
+                          });
+                          setEditingNode(false);
+                          notify("Saved changes (rollback snapshot created)");
+                          await refresh();
+                        }}
+                        className="rounded bg-indigo-600 py-1 font-medium text-white hover:bg-indigo-500"
+                      >
+                        Save Node
+                      </button>
+                    </div>
+                  )}
 
                   <div className="border-t border-zinc-800 pt-3">
                     <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
@@ -1156,6 +1264,82 @@ export default function App() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  <Play size={14} className="text-sky-400" /> Live MCP Playground & Token Meter
+                </h2>
+                {pgTokens > 0 && (
+                  <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                    ~{pgTokens} est. tokens
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <select
+                  value={pgTool}
+                  onChange={(e) => setPgTool(e.target.value)}
+                  className="rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5"
+                >
+                  <option value="context_search">context_search</option>
+                  <option value="context_trace">context_trace</option>
+                  <option value="context_neighbors">context_neighbors (node_id)</option>
+                </select>
+                <input
+                  value={pgArg}
+                  onChange={(e) => setPgArg(e.target.value)}
+                  placeholder="Query or node_id…"
+                  className="min-w-[180px] flex-1 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5"
+                />
+                <button
+                  disabled={pgRunning}
+                  onClick={async () => {
+                    setPgRunning(true);
+                    try {
+                      const args =
+                        pgTool === "context_search"
+                          ? { query: pgArg, source_agent: "playground" }
+                          : pgTool === "context_trace"
+                          ? { topic: pgArg, source_agent: "playground" }
+                          : { node_id: pgArg, depth: 2, source_agent: "playground" };
+                      const res = await fetch(
+                        mcpInfo?.url ?? "http://127.0.0.1:4717/mcp",
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            jsonrpc: "2.0",
+                            id: Date.now(),
+                            method: "tools/call",
+                            params: { name: pgTool, arguments: args },
+                          }),
+                        }
+                      );
+                      const data = await res.json();
+                      const text =
+                        data?.result?.content?.[0]?.text ??
+                        JSON.stringify(data, null, 2);
+                      setPgOutput(text);
+                      setPgTokens(Math.max(1, Math.ceil(text.length / 4)));
+                      await refresh();
+                    } catch (err) {
+                      setPgOutput(`MCP request failed: ${String(err)}`);
+                    } finally {
+                      setPgRunning(false);
+                    }
+                  }}
+                  className="rounded bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {pgRunning ? "Running…" : "Run Tool"}
+                </button>
+              </div>
+              {pgOutput && (
+                <pre className="mt-2.5 max-h-56 overflow-auto rounded-lg bg-zinc-950 p-2.5 text-[11px] text-zinc-300">
+                  {pgOutput}
+                </pre>
+              )}
             </div>
 
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
