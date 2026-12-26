@@ -1,0 +1,13 @@
+/target
+/src-tauri/target
+/node_modules
+/dist
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
