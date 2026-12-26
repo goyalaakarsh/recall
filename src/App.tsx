@@ -128,6 +128,11 @@ export default function App() {
     try {
       const r = await api.scanSessions(80);
       setReport(r);
+      try {
+        localStorage.setItem("recall_sessions_v1", JSON.stringify(r));
+      } catch {
+        /* ignore quota */
+      }
     } catch (err) {
       notify(`Scan error: ${String(err)}`);
     } finally {
@@ -152,15 +157,45 @@ export default function App() {
       setMcpInfo(info);
       setAllScopes(sc);
       setMcpClients(clients);
+      try {
+        localStorage.setItem(
+          "recall_boot_v1",
+          JSON.stringify({ nodes: g.nodes, edges: g.edges, stats: s, scopes: sc })
+        );
+      } catch {
+        /* ignore quota */
+      }
     } catch (err) {
       notify(`Error: ${String(err)}`);
     }
   }, [scopeFilter, statusFilter, kindFilter]);
 
+  // Frame-1 instant cache hydration (<5ms) + deferred background agent session scan
+  useEffect(() => {
+    try {
+      const rawBoot = localStorage.getItem("recall_boot_v1");
+      if (rawBoot) {
+        const b = JSON.parse(rawBoot);
+        if (Array.isArray(b.nodes)) setNodes(b.nodes);
+        if (Array.isArray(b.edges)) setEdges(b.edges);
+        if (b.stats) setStats(b.stats);
+        if (Array.isArray(b.scopes)) setAllScopes(b.scopes);
+      }
+      const rawSess = localStorage.getItem("recall_sessions_v1");
+      if (rawSess) setReport(JSON.parse(rawSess));
+    } catch {
+      /* ignore corrupt cache */
+    }
+    const t = setTimeout(() => {
+      refreshSessions();
+    }, 180);
+    return () => clearTimeout(t);
+  }, [refreshSessions]);
+
+  // Refresh graph/stats independently of session disk scanning!
   useEffect(() => {
     refresh();
-    refreshSessions();
-  }, [refresh, refreshSessions]);
+  }, [refresh]);
 
   // Auto-refresh sessions monitor every 20s while visible
   useEffect(() => {
@@ -170,20 +205,38 @@ export default function App() {
   }, [tab, refreshSessions]);
 
   useEffect(() => {
-    if (selectedId) {
-      api.listSnapshots(selectedId).then(setSnapshots).catch(() => setSnapshots([]));
-    } else {
+    if (!selectedId) {
       setSnapshots([]);
+      return;
     }
+    let cancelled = false;
+    api
+      .listSnapshots(selectedId)
+      .then((snaps) => {
+        if (!cancelled) setSnapshots(snaps);
+      })
+      .catch(() => {
+        if (!cancelled) setSnapshots([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
   useEffect(() => {
-    if (tab === "memories") {
-      api
-        .searchNodes(searchQuery, scopeFilter, true, 60)
-        .then(setSearchResults)
-        .catch(() => setSearchResults([]));
-    }
+    if (tab !== "memories") return;
+    let cancelled = false;
+    api
+      .searchNodes(searchQuery, scopeFilter, true, 60)
+      .then((res) => {
+        if (!cancelled) setSearchResults(res);
+      })
+      .catch(() => {
+        if (!cancelled) setSearchResults([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [tab, searchQuery, scopeFilter, nodes]);
 
   useEffect(() => {
@@ -191,12 +244,22 @@ export default function App() {
       setSessionPreview([]);
       return;
     }
+    let cancelled = false;
     setLoadingPreview(true);
     api
       .getSessionPreview(selectedSession.source_path, selectedSession.agent)
-      .then(setSessionPreview)
-      .catch(() => setSessionPreview([]))
-      .finally(() => setLoadingPreview(false));
+      .then((lines) => {
+        if (!cancelled) setSessionPreview(lines);
+      })
+      .catch(() => {
+        if (!cancelled) setSessionPreview([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPreview(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedSession]);
 
   const filteredSessions = useMemo(() => {
