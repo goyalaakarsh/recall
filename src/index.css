@@ -1,29 +1,66 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./assets/InstrumentSans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* QuickNook / Notesnook Emerald Dark Design System */
+@theme {
+  --color-zinc-950: #0f100f;
+  --color-zinc-900: #161816;
+  --color-zinc-800: #222622;
+  --color-zinc-700: #2d322d;
+  --color-zinc-600: #454d45;
+  --color-zinc-500: #6c746c;
+  --color-zinc-400: #9aa29a;
+  --color-zinc-300: #c3cac3;
+  --color-zinc-200: #dde2dd;
+  --color-zinc-100: #edf1ed;
+
+  --color-indigo-600: #05a864;
+  --color-indigo-500: #0fbf75;
+  --color-indigo-400: #2cd38c;
+  --color-indigo-300: #6ee7b7;
+  --color-indigo-200: #a7f3d0;
+
+  --color-sky-600: #05a864;
+  --color-sky-500: #0fbf75;
+  --color-sky-400: #2cd38c;
+  --color-sky-300: #6ee7b7;
+
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
 :root {
   color-scheme: dark;
 }
 
 body {
   margin: 0;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-color: #0f100f;
+  color: #edf1ed;
+  font-family: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   overflow: hidden;
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: #0f100f;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #272b27;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #363c36;
 }
