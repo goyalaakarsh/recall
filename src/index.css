@@ -39,12 +39,23 @@
   color-scheme: dark;
 }
 
-body {
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
   margin: 0;
+  padding: 0;
   background-color: #0f100f;
   color: #edf1ed;
   font-family: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   overflow: hidden;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 ::-webkit-scrollbar {
