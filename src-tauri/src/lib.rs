@@ -2,6 +2,7 @@ mod db;
 mod mcp;
 mod mcp_config;
 mod sessions;
+mod window_state;
 
 use db::{
     AgentEvent, ContextDb, CreateEdgeInput, CreateNodeInput, Edge, GraphPayload, Node, Snapshot,
@@ -480,6 +481,10 @@ pub fn run() {
     });
 
     tauri::Builder::default()
+        .setup(|app| {
+            window_state::init(app);
+            Ok(())
+        })
         .manage(shared)
         .invoke_handler(tauri::generate_handler![
             auto_link_graph,
