@@ -1600,9 +1600,11 @@ export default function App() {
           Recall v0.1.0 · Built by{" "}
           <a
             href="https://aakarshgoyal.in"
-            target="_blank"
-            rel="noreferrer"
-            className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
+            onClick={(e) => {
+              e.preventDefault();
+              invoke("open_url", { url: "https://aakarshgoyal.in" }).catch(() => {});
+            }}
+            className="cursor-pointer text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
           >
             Aakarsh Goyal
           </a>

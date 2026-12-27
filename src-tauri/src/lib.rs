@@ -466,6 +466,20 @@ async fn export_markdown(state: State<'_, SharedDb>, scope: String) -> Result<St
     .await
 }
 
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let mut cmd = std::process::Command::new("rundll32");
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.args(["url.dll,FileProtocolHandler", url.trim()])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let db = ContextDb::open_default().expect("failed to open Context Hub SQLite DB");
@@ -487,6 +501,7 @@ pub fn run() {
         })
         .manage(shared)
         .invoke_handler(tauri::generate_handler![
+            open_url,
             auto_link_graph,
             list_mcp_clients,
             patch_mcp_client,
